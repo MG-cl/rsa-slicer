@@ -1,8 +1,9 @@
+import math
 import random
 
 import pytest
 
-from rsa_slicer.core.numtheory import pow_mod
+from rsa_slicer.core.numtheory import egcd, modinv, pow_mod
 
 
 def test_small_known_values():
@@ -29,3 +30,33 @@ def test_invalid_inputs():
         pow_mod(2, 3, 0)
     with pytest.raises(ValueError):
         pow_mod(2, -1, 7)
+
+
+def test_egcd_identity():
+    rng = random.Random(2)
+    for _ in range(500):
+        a = rng.getrandbits(128)
+        b = rng.getrandbits(128)
+        g, x, y = egcd(a, b)
+        assert g == math.gcd(a, b)
+        assert a * x + b * y == g
+
+
+def test_modinv_known():
+    assert modinv(3, 7) == 5
+    assert modinv(1, 13) == 1
+
+
+def test_modinv_matches_builtin():
+    rng = random.Random(3)
+    for _ in range(300):
+        m = rng.getrandbits(128) | 1
+        a = rng.getrandbits(128)
+        if math.gcd(a, m) == 1:
+            assert modinv(a, m) == pow(a, -1, m)
+            assert (a * modinv(a, m)) % m == 1
+
+
+def test_modinv_no_inverse():
+    with pytest.raises(ValueError):
+        modinv(6, 9)
