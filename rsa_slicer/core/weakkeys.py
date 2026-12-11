@@ -6,7 +6,7 @@ Every generator returns a dict shaped like the `params` the attacks will use
 
 import random as _random
 
-from rsa_slicer.core.numtheory import egcd, gen_prime, is_probable_prime, modinv
+from rsa_slicer.core.numtheory import egcd, gen_prime, is_probable_prime, isqrt, modinv
 from rsa_slicer.core.rsa import RSAKey, encrypt, keygen
 
 _EXPONENTS = (3, 5, 7, 11, 13, 17, 257, 65537)  # distinct primes, so pairwise coprime
@@ -17,7 +17,7 @@ def _rng(rng):
 
 
 def _next_prime(n: int) -> int:
-    n |= 1                      # make it odd
+    n |= 1  # make it odd
     while not is_probable_prime(n):
         n += 2
     return n
@@ -66,7 +66,7 @@ def gen_small_e_key(bits=1024, e=3, rng=None) -> dict:
     """Small e and a short message: m**e < n, so no modular wraparound."""
     rng = _rng(rng)
     key = keygen(bits, e=e, rng=rng)
-    k = (bits - 1) // e                     # guarantees m**e < 2**(bits-1) <= n
+    k = (bits - 1) // e  # guarantees m**e < 2**(bits-1) <= n
     m = rng.randrange(2, 1 << k)
     return _single_case("small_e", key, m)
 
@@ -79,7 +79,7 @@ def gen_hastad_case(bits=512, e=3, rng=None) -> dict:
         k = keygen(bits, e=e, rng=rng)
         if all(egcd(k.n, o.n)[0] == 1 for o in keys):
             keys.append(k)
-    m = rng.getrandbits(bits - 8) | (1 << (bits - 9))   # big enough that m**e wraps
+    m = rng.getrandbits(bits - 8) | (1 << (bits - 9))  # big enough that m**e wraps
     return {
         "name": "hastad",
         "n": [k.n for k in keys],
@@ -134,3 +134,59 @@ def gen_shared_prime_case(bits=512, count=2, e=65537, rng=None) -> dict:
         "e": e,
         "truth": {"p": p, "qs": qs},
     }
+
+
+def _primes_below(limit: int) -> list[int]:
+    flags = [True] * limit
+    flags[0:2] = [False, False]
+    for i in range(2, int(limit**0.5) + 1):
+        if flags[i]:
+            for j in range(i * i, limit, i):
+                flags[j] = False
+    return [i for i, ok in enumerate(flags) if ok]
+
+
+def gen_pm1_key(bits=256, bound=1000, e=65537, rng=None) -> dict:
+    """p - 1 is a product of distinct primes below `bound`, so p - 1 divides bound!
+    and Pollard's p-1 finds p after at most `bound` exponent steps."""
+    rng = _rng(rng)
+    half = bits // 2
+    small = [r for r in _primes_below(bound) if r > 2]
+    while True:
+        rng.shuffle(small)
+        prod = 1
+        for r in small:
+            prod *= r
+            if prod.bit_length() >= half - 1:
+                break
+        p = 2 * prod + 1
+        if p.bit_length() != half or not is_probable_prime(p):
+            continue
+        q = gen_prime(half, rng=rng)
+        if q != p and egcd(e, (p - 1) * (q - 1))[0] == 1:
+            key = _make_key(p, q, e)
+            return _single_case("pollard_p_minus_1", key, rng.randrange(2, key.n), bound=bound)
+
+
+def gen_wiener_key(bits=512, rng=None) -> dict:
+    """Private exponent d < n**0.25 / 3, so Wiener's continued-fraction attack works.
+
+    We pick d first and derive e = d^-1 mod phi, so e is huge (about the size of n).
+    """
+    rng = _rng(rng)
+    half = bits // 2
+    while True:
+        p = gen_prime(half, rng=rng)
+        q = gen_prime(half, rng=rng)
+        if p == q:
+            continue
+        n = p * q
+        bound = isqrt(isqrt(n)) // 3  # Wiener's limit
+        if bound < 16:
+            continue
+        phi = (p - 1) * (q - 1)
+        d = rng.randrange(bound // 2, bound) | 1
+        if d >= bound or egcd(d, phi)[0] != 1:
+            continue
+        key = RSAKey(n=n, e=modinv(d, phi), d=d, p=p, q=q)
+        return _single_case("wiener", key, rng.randrange(2, n))
