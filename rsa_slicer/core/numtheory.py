@@ -1,5 +1,7 @@
 """Number theory primitives for RSA-Slicer (standard library only)."""
 
+import random as _random
+
 
 def pow_mod(base: int, exp: int, mod: int) -> int:
     """Compute (base ** exp) % mod by square-and-multiply.
@@ -90,3 +92,52 @@ def iroot(n: int, k: int) -> int:
         if y >= x:
             return x
         x = y
+
+
+_SMALL_PRIMES = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
+
+
+def is_probable_prime(n: int, rounds: int = 40, rng=None) -> bool:
+    """Miller-Rabin primality test.
+
+    A composite n passes one random round with probability <= 1/4,
+    so the error chance is at most 4**-rounds.
+    """
+    if n < 2:
+        return False
+    for p in _SMALL_PRIMES:  # quick exit; afterwards n > 37 and has no small factor
+        if n == p:
+            return True
+        if n % p == 0:
+            return False
+
+    d, s = n - 1, 0  # write n - 1 = 2**s * d with d odd
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+
+    rng = rng or _random.SystemRandom()
+    for _ in range(rounds):
+        a = rng.randrange(2, n - 1)
+        x = pow_mod(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(s - 1):
+            x = (x * x) % n
+            if x == n - 1:
+                break
+        else:  # never hit n-1: a is a witness, n is composite
+            return False
+    return True
+
+
+def gen_prime(bits: int, rng=None) -> int:
+    """Return a random probable prime with exactly `bits` bits."""
+    if bits < 2:
+        raise ValueError("bits must be at least 2")
+    rng = rng or _random.SystemRandom()
+    while True:
+        # force the top bit (exact length) and the bottom bit (odd)
+        candidate = rng.getrandbits(bits) | (1 << (bits - 1)) | 1
+        if is_probable_prime(candidate, rng=rng):
+            return candidate

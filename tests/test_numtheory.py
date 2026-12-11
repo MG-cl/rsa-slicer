@@ -3,7 +3,16 @@ import random
 
 import pytest
 
-from rsa_slicer.core.numtheory import crt, egcd, iroot, isqrt, modinv, pow_mod
+from rsa_slicer.core.numtheory import (
+    crt,
+    egcd,
+    gen_prime,
+    iroot,
+    is_probable_prime,
+    isqrt,
+    modinv,
+    pow_mod,
+)
 
 
 def test_small_known_values():
@@ -124,3 +133,58 @@ def test_iroot_invalid():
         iroot(-5, 3)
     with pytest.raises(ValueError):
         iroot(5, 0)
+
+
+def _sieve(limit):
+    flags = [True] * (limit + 1)
+    flags[0] = flags[1] = False
+    for i in range(2, math.isqrt(limit) + 1):
+        if flags[i]:
+            for j in range(i * i, limit + 1, i):
+                flags[j] = False
+    return flags
+
+
+def test_primality_matches_sieve():
+    flags = _sieve(10000)
+    for n in range(-5, 10001):
+        expected = n >= 0 and flags[n]
+        assert is_probable_prime(n, rng=random.Random(n)) == expected
+
+
+def test_carmichael_numbers_rejected():
+    # Fermat-test liars: composite, yet a^(n-1) = 1 for coprime bases
+    for n in (561, 1105, 1729, 2465, 2821, 6601, 8911, 3215031751):
+        assert not is_probable_prime(n)
+
+
+def test_known_large_primes():
+    for e in (61, 89, 107, 127):
+        assert is_probable_prime(2**e - 1)  # Mersenne primes
+
+
+def test_large_composites():
+    assert not is_probable_prime((2**61 - 1) * (2**89 - 1))
+    assert not is_probable_prime(2**127 + 1)
+    assert not is_probable_prime(10**30)
+
+
+def test_gen_prime_bit_length_and_primality():
+    rng = random.Random(7)
+    for bits in (2, 3, 8, 16, 64, 256):
+        p = gen_prime(bits, rng=rng)
+        assert p.bit_length() == bits
+        assert is_probable_prime(p)
+
+
+def test_gen_prime_small_is_really_prime():
+    flags = _sieve(1 << 16)
+    rng = random.Random(8)
+    for _ in range(50):
+        assert flags[gen_prime(16, rng=rng)]
+
+
+def test_gen_prime_invalid():
+    with pytest.raises(ValueError):
+        gen_prime(1)
+        
