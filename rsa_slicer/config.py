@@ -1,0 +1,6 @@
+"""Tunable limits, kept out of the attack logic."""
+
+TRIAL_DIVISION_LIMIT = 1_000_000   # largest divisor trial division will try
+FERMAT_MAX_ITERATIONS = 100_000    # Fermat steps before giving up
+SCORE_PROBE_ITERATIONS = 20        # cheap Fermat probe used only for scoring
+SMALL_PRIME_LIMIT = 200            # primes used by the quick gcd probe in score()
