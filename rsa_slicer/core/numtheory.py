@@ -43,3 +43,50 @@ def modinv(a: int, m: int) -> int:
     if g != 1:
         raise ValueError("inverse does not exist (gcd(a, m) != 1)")
     return x % m
+
+
+def crt(residues: list[int], moduli: list[int]) -> int:
+    """Chinese Remainder Theorem for pairwise-coprime moduli.
+
+    Returns the unique x in [0, N), N = product of moduli,
+    with x % moduli[i] == residues[i] for every i.
+    Raises ValueError if the moduli are not pairwise coprime.
+    """
+    if not moduli or len(residues) != len(moduli):
+        raise ValueError("need equal-length, non-empty residues and moduli")
+    n_total = 1
+    for m in moduli:
+        n_total *= m
+    x = 0
+    for r, m in zip(residues, moduli):
+        n_i = n_total // m
+        x += r * n_i * modinv(n_i, m)  # modinv fails if not coprime
+    return x % n_total
+
+
+def isqrt(n: int) -> int:
+    """Floor of the square root of n, using integer Newton iteration."""
+    if n < 0:
+        raise ValueError("isqrt of negative number")
+    if n == 0:
+        return 0
+    x = 1 << ((n.bit_length() + 1) // 2)  # starts at or above sqrt(n)
+    while True:
+        y = (x + n // x) // 2
+        if y >= x:  # stopped decreasing: x is the floor
+            return x
+        x = y
+
+
+def iroot(n: int, k: int) -> int:
+    """Floor of the k-th root of n, using integer Newton iteration."""
+    if n < 0 or k < 1:
+        raise ValueError("need n >= 0 and k >= 1")
+    if n < 2 or k == 1:
+        return n
+    x = 1 << ((n.bit_length() + k - 1) // k)  # starts at or above n^(1/k)
+    while True:
+        y = ((k - 1) * x + n // x ** (k - 1)) // k
+        if y >= x:
+            return x
+        x = y

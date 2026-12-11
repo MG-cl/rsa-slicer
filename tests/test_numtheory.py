@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from rsa_slicer.core.numtheory import egcd, modinv, pow_mod
+from rsa_slicer.core.numtheory import crt, egcd, iroot, isqrt, modinv, pow_mod
 
 
 def test_small_known_values():
@@ -60,3 +60,67 @@ def test_modinv_matches_builtin():
 def test_modinv_no_inverse():
     with pytest.raises(ValueError):
         modinv(6, 9)
+
+
+def test_crt_known():
+    # classic example: x = 2 mod 3, 3 mod 5, 2 mod 7  ->  x = 23
+    assert crt([2, 3, 2], [3, 5, 7]) == 23
+
+
+def test_crt_roundtrip():
+    rng = random.Random(4)
+    moduli = [1009, 1013, 1019, 1021]  # distinct primes, so pairwise coprime
+    n_total = 1
+    for m in moduli:
+        n_total *= m
+    for _ in range(200):
+        x = rng.randrange(n_total)
+        assert crt([x % m for m in moduli], moduli) == x
+
+
+def test_crt_not_coprime():
+    with pytest.raises(ValueError):
+        crt([1, 2], [6, 9])
+
+
+def test_isqrt_small():
+    assert [isqrt(n) for n in range(0, 17)] == [0, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4]
+
+
+def test_isqrt_matches_math():
+    rng = random.Random(5)
+    for _ in range(500):
+        n = rng.getrandbits(rng.randint(1, 512))
+        assert isqrt(n) == math.isqrt(n)
+    for r in (10**30, 2**200 + 1):  # perfect squares and their neighbours
+        assert isqrt(r * r) == r
+        assert isqrt(r * r - 1) == r - 1
+        assert isqrt(r * r + 1) == r
+
+
+def test_isqrt_negative():
+    with pytest.raises(ValueError):
+        isqrt(-1)
+
+
+def test_iroot_bounds():
+    rng = random.Random(6)
+    for _ in range(500):
+        n = rng.getrandbits(rng.randint(1, 400))
+        k = rng.randint(1, 10)
+        r = iroot(n, k)
+        assert r**k <= n < (r + 1) ** k
+
+
+def test_iroot_perfect_powers():
+    for k in (2, 3, 5, 17):
+        for r in (2, 12345, 10**20 + 7):
+            assert iroot(r**k, k) == r
+            assert iroot(r**k - 1, k) == r - 1
+
+
+def test_iroot_invalid():
+    with pytest.raises(ValueError):
+        iroot(-5, 3)
+    with pytest.raises(ValueError):
+        iroot(5, 0)
