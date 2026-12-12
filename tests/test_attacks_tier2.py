@@ -3,11 +3,13 @@ import random
 from rsa_slicer.attacks.common_modulus import CommonModulus, common_modulus
 from rsa_slicer.attacks.hastad import Hastad, hastad
 from rsa_slicer.attacks.small_e_root import SmallERoot, small_e_root
+from rsa_slicer.attacks.wiener import Wiener, wiener
 from rsa_slicer.core.rsa import keygen
 from rsa_slicer.core.weakkeys import (
     gen_common_modulus_case,
     gen_hastad_case,
     gen_small_e_key,
+    gen_wiener_key,
 )
 
 
@@ -122,3 +124,37 @@ def test_common_modulus_score_requires_coprime_exponents():
     coprime = {"n": case["n"], "e": case["e"], "c": case["c"], "extras": {}}
     non_coprime = {"n": case["n"], "e": [4, 6], "c": case["c"], "extras": {}}
     assert attack.score(coprime) > attack.score(non_coprime)
+
+
+# ---------------------------------------------------------------- Wiener
+
+def test_wiener_recovers_private_key():
+    case = gen_wiener_key(bits=512, rng=random.Random(30))
+    params = {"n": case["n"], "e": case["e"], "c": case["c"], "extras": {}}
+    res = wiener(params)
+    t = case["truth"]
+    assert res is not None
+    assert {res.p, res.q} == {t["p"], t["q"]}
+    assert res.d == t["d"]
+    assert res.plaintext == t["m"]
+    assert "convergent" in res.reasoning
+
+
+def test_wiener_fails_on_strong_key():
+    k = keygen(512, rng=random.Random(31))  # normal-size d: not vulnerable
+    params = {"n": k.n, "e": k.e, "c": None, "extras": {}}
+    assert wiener(params) is None
+
+
+def test_wiener_ignored_for_multi_key():
+    case = gen_wiener_key(bits=512, rng=random.Random(32))
+    params = {"n": [case["n"], case["n"]], "e": case["e"], "c": None, "extras": {}}
+    assert wiener(params) is None
+
+
+def test_wiener_score_prefers_huge_e():
+    case = gen_wiener_key(bits=512, rng=random.Random(33))
+    attack = Wiener()
+    weak = {"n": case["n"], "e": case["e"], "c": None, "extras": {}}
+    strong = {"n": case["n"], "e": 65537, "c": None, "extras": {}}
+    assert attack.score(weak) > attack.score(strong)
