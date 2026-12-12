@@ -7,3 +7,5 @@ SMALL_PRIME_LIMIT = 70_000          # primes used by the quick gcd probe in scor
 RHO_SCORE_MAX_BITS = 96            # score() only 
 SMALL_E_MAX_EXPONENT = 31   # e above this is never worth an integer-root checktrusts rho on small moduli
 FACTOR_FROM_D_TRIES = 20   # random bases tried when factoring n from a known d
+TRIAGE_TIMEOUT_S = 5.0      # wall-clock budget per attack during triage
+TRIAGE_MIN_SCORE = 0.0      # only attacks scoring at or below this are skipped
