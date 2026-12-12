@@ -18,6 +18,9 @@ Educational project for authorized CTF and challenge data only.
 - Tests cross-check against Python's built-in `pow`, `math.gcd`, `math.isqrt`
 - `attacks/`: Tier 1 done — trial division, Fermat, Pollard p-1, Pollard rho, batch GCD
   (each with score()/run(), verified results, and strict step/time budgets)
+  - `parser.py`, `triage.py`, `report.py`, `cli.py`: full pipeline, installable as
+  `rsa-slicer challenge.txt` (via `pip install -e .`)
+- Week 2 complete: Tier 1 & 2 attacks (9 total), auto-diagnosis engine, CLI
 
 ## Run the tests
 
