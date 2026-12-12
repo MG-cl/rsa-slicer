@@ -1,9 +1,14 @@
 import random
 
+from rsa_slicer.attacks.common_modulus import CommonModulus, common_modulus
 from rsa_slicer.attacks.hastad import Hastad, hastad
 from rsa_slicer.attacks.small_e_root import SmallERoot, small_e_root
 from rsa_slicer.core.rsa import keygen
-from rsa_slicer.core.weakkeys import gen_hastad_case, gen_small_e_key
+from rsa_slicer.core.weakkeys import (
+    gen_common_modulus_case,
+    gen_hastad_case,
+    gen_small_e_key,
+)
 
 
 def _params(case):
@@ -81,3 +86,39 @@ def test_hastad_score_requires_enough_keys():
     full = {"n": case["n"], "e": case["e"], "c": case["c"], "extras": {}}
     short = {"n": case["n"][:2], "e": case["e"], "c": case["c"][:2], "extras": {}}
     assert attack.score(full) > attack.score(short)
+
+
+# ---------------------------------------------------------------- common modulus
+
+def test_common_modulus_recovers_message():
+    case = gen_common_modulus_case(bits=256, rng=random.Random(20))
+    params = {"n": case["n"], "e": case["e"], "c": case["c"], "extras": {}}
+    res = common_modulus(params)
+    assert res is not None
+    assert res.plaintext == case["truth"]["m"]
+    assert "Bezout" in res.reasoning
+
+
+def test_common_modulus_rejects_non_coprime_exponents():
+    case = gen_common_modulus_case(bits=256, rng=random.Random(21))
+    params = {"n": case["n"], "e": [4, 6], "c": case["c"], "extras": {}}
+    assert common_modulus(params) is None
+
+
+def test_common_modulus_ignored_for_single_key():
+    params = {"n": 3233, "e": 17, "c": 2790, "extras": {}}
+    assert common_modulus(params) is None
+
+
+def test_common_modulus_ignored_when_moduli_differ():
+    case = gen_common_modulus_case(bits=256, rng=random.Random(22))
+    params = {"n": [case["n"], case["n"] + 2], "e": case["e"], "c": case["c"], "extras": {}}
+    assert common_modulus(params) is None
+
+
+def test_common_modulus_score_requires_coprime_exponents():
+    case = gen_common_modulus_case(bits=256, rng=random.Random(23))
+    attack = CommonModulus()
+    coprime = {"n": case["n"], "e": case["e"], "c": case["c"], "extras": {}}
+    non_coprime = {"n": case["n"], "e": [4, 6], "c": case["c"], "extras": {}}
+    assert attack.score(coprime) > attack.score(non_coprime)
