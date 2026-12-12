@@ -26,7 +26,7 @@ class TrialDivision(Attack):
     def score(self, params: dict) -> float:
         if not is_single_key(params):
             return 0.0
-        # one gcd against the product of tiny primes: instant tell
+        # one gcd against the product of small primes: instant tell
         return 1.0 if egcd(params["n"], _PROBE)[0] > 1 else 0.05
 
     def run(self, params: dict, limit: int | None = None) -> Result | None:
