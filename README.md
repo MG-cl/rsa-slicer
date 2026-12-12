@@ -16,6 +16,8 @@ Educational project for authorized CTF and challenge data only.
 - `core/weakkeys.py`: weak-key generators for small factor, Fermat,
   small e, Hastad, common modulus, shared prime, Pollard p-1, Wiener
 - Tests cross-check against Python's built-in `pow`, `math.gcd`, `math.isqrt`
+- `attacks/`: Tier 1 done — trial division, Fermat, Pollard p-1, Pollard rho, batch GCD
+  (each with score()/run(), verified results, and strict step/time budgets)
 
 ## Run the tests
 
