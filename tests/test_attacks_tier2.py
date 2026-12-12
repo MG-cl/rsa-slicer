@@ -1,6 +1,7 @@
 import random
 
 from rsa_slicer.attacks.common_modulus import CommonModulus, common_modulus
+from rsa_slicer.attacks.factor_from_d import FactorFromD, factor_from_d
 from rsa_slicer.attacks.hastad import Hastad, hastad
 from rsa_slicer.attacks.small_e_root import SmallERoot, small_e_root
 from rsa_slicer.attacks.wiener import Wiener, wiener
@@ -158,3 +159,43 @@ def test_wiener_score_prefers_huge_e():
     weak = {"n": case["n"], "e": case["e"], "c": None, "extras": {}}
     strong = {"n": case["n"], "e": 65537, "c": None, "extras": {}}
     assert attack.score(weak) > attack.score(strong)
+
+
+# ---------------------------------------------------------------- factor from d
+
+def test_factor_from_d_recovers_factors():
+    k = keygen(512, rng=random.Random(40))
+    params = {"n": k.n, "e": k.e, "c": None, "extras": {"d": k.d}}
+    res = factor_from_d(params, rng=random.Random(41))
+    assert res is not None
+    assert {res.p, res.q} == {k.p, k.q}
+    assert res.d == k.d
+
+
+def test_factor_from_d_recovers_plaintext_too():
+    k = keygen(512, rng=random.Random(42))
+    m = 123456789
+    c = pow(m, k.e, k.n)
+    params = {"n": k.n, "e": k.e, "c": c, "extras": {"d": k.d}}
+    res = factor_from_d(params, rng=random.Random(43))
+    assert res.plaintext == m
+
+
+def test_factor_from_d_requires_d_in_extras():
+    k = keygen(256, rng=random.Random(44))
+    params = {"n": k.n, "e": k.e, "c": None, "extras": {}}
+    assert factor_from_d(params) is None
+
+
+def test_factor_from_d_ignored_for_multi_key():
+    k = keygen(256, rng=random.Random(45))
+    params = {"n": [k.n, k.n], "e": k.e, "c": None, "extras": {"d": k.d}}
+    assert factor_from_d(params) is None
+
+
+def test_factor_from_d_score_requires_d():
+    k = keygen(256, rng=random.Random(46))
+    attack = FactorFromD()
+    with_d = {"n": k.n, "e": k.e, "c": None, "extras": {"d": k.d}}
+    without_d = {"n": k.n, "e": k.e, "c": None, "extras": {}}
+    assert attack.score(with_d) > attack.score(without_d)

@@ -6,3 +6,4 @@ SCORE_PROBE_ITERATIONS = 20        # cheap Fermat probe used only for scoring
 SMALL_PRIME_LIMIT = 70_000          # primes used by the quick gcd probe in score()
 RHO_SCORE_MAX_BITS = 96            # score() only 
 SMALL_E_MAX_EXPONENT = 31   # e above this is never worth an integer-root checktrusts rho on small moduli
+FACTOR_FROM_D_TRIES = 20   # random bases tried when factoring n from a known d
