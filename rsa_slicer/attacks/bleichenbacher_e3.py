@@ -50,7 +50,11 @@ def verify_sloppy(n: int, signature_int: int, digest_bytes: bytes, hash_name: st
     of s**e, but not that the suffix is actually zero-padded. This is what
     Bleichenbacher's forgery defeats."""
     block = pow(signature_int, e, n)
-    block_bytes = int_to_bytes(block)
+    n_bytes = (n.bit_length() + 7) // 8
+    # int_to_bytes gives the minimal encoding, which drops the leading 0x00
+    # byte (it carries no value). Pad back out to the full modulus width so
+    # the needle -- which starts with 0x00 01 -- can actually match.
+    block_bytes = int_to_bytes(block).rjust(n_bytes, b"\x00")
     needle = bytes([0x00, 0x01, 0xFF, 0x00]) + _ASN1_PREFIX[hash_name] + digest_bytes
     return block_bytes.startswith(needle)
 
@@ -66,3 +70,36 @@ def bleichenbacher_forge(message: bytes, n: int, hash_name: str = "sha256", e: i
     digest = hashlib.new(hash_name, message).digest()
     n_bytes = (n.bit_length() + 7) // 8
     forged_int = build_forged_block(digest, hash_name, n_bytes)
+
+    s = iroot(forged_int, 3)
+    if s**3 != forged_int:
+        raise ValueError("internal error: build_forged_block did not return a perfect cube")
+    return s
+
+
+class BleichenbacherE3(Attack):
+    name = "bleichenbacher_e3"
+
+    def score(self, params: dict) -> float:
+        extras = params.get("extras", {})
+        if params.get("e") == 3 and extras.get("sloppy_verifier"):
+            return 0.9
+        return 0.0
+
+    def run(self, params: dict) -> Result | None:
+        extras = params.get("extras", {})
+        if params.get("e") != 3 or not extras.get("sloppy_verifier"):
+            return None
+        message = extras.get("message")
+        if message is None:
+            return None
+        hash_name = extras.get("hash_name", "sha256")
+
+        s = bleichenbacher_forge(message, params["n"], hash_name=hash_name)
+        return Result(
+            plaintext=s,
+            reasoning=f"Forged an e=3 signature over the message by finding a "
+                      f"perfect cube whose top bytes match the PKCS#1 v1.5 "
+                      f"padding/ASN.1/{hash_name}-digest prefix, exploiting a "
+                      f"verifier that doesn't check the zero suffix",
+        )
