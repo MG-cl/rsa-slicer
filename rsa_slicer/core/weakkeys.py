@@ -190,3 +190,23 @@ def gen_wiener_key(bits=512, rng=None) -> dict:
             continue
         key = RSAKey(n=n, e=modinv(d, phi), d=d, p=p, q=q)
         return _single_case("wiener", key, rng.randrange(2, n))
+
+
+def gen_franklin_reiter_case(bits=512, e=3, rng=None) -> dict:
+    """Two related messages (m2 = a*m1 + b) encrypted under the same key and e."""
+    rng = _rng(rng)
+    key = keygen(bits, e=e, rng=rng)
+    a = rng.randrange(1, key.n)
+    while egcd(a, key.n)[0] != 1:
+        a = rng.randrange(1, key.n)
+    b = rng.randrange(0, key.n)
+    m1 = rng.randrange(2, key.n)
+    m2 = (a * m1 + b) % key.n
+    return {
+        "name": "franklin_reiter",
+        "n": key.n,
+        "e": key.e,
+        "c": encrypt(m1, key.e, key.n),
+        "extras": {"c2": encrypt(m2, key.e, key.n), "a": a, "b": b},
+        "truth": {"m1": m1, "m2": m2, "p": key.p, "q": key.q, "d": key.d},
+    }
