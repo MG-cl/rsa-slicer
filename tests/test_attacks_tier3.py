@@ -111,7 +111,7 @@ def test_bleichenbacher_forged_signature_rejected_by_strict_verifier():
 
 
 def test_bleichenbacher_requires_e_equals_3():
-    k = keygen(2048, e=65537, rng=random.Random(52))
+    k = keygen(1024, e=65537, rng=random.Random(52))
     with pytest.raises(ValueError):
         bleichenbacher_forge(b"msg", k.n, e=k.e)
 
@@ -132,7 +132,7 @@ def test_bleichenbacher_attack_class_via_score_and_run():
 
 
 def test_bleichenbacher_ignored_without_sloppy_flag():
-    k = keygen(2048, e=3, rng=random.Random(54))
+    k = keygen(1024, e=3, rng=random.Random(54))
     params = {"n": k.n, "e": k.e, "c": None, "extras": {"message": b"hi"}}
     attack = BleichenbacherE3()
     assert attack.score(params) == 0.0
