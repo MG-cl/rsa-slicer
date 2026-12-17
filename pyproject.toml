@@ -9,6 +9,9 @@ description = "Automated RSA cryptanalysis toolkit"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.optional-dependencies]
+tier4 = ["fpylll>=0.6.4", "cysignals", "sympy"]
+
 [project.scripts]
 rsa-slicer = "rsa_slicer.cli:main"
 
