@@ -49,13 +49,16 @@ modulus, Wiener's attack, factor-n-from-known-d.
 **Tier 3 — Advanced:** Franklin-Reiter related-message attack, Bleichenbacher
 e=3 signature forgery. Writeups for every attack live in `writeups/`.
 
-**Engine:** `triage.py` scores every attack, runs the top candidates in
-ranked order inside a separate, timed worker process, and stops at the
-first verified success. `report.py` renders the result (weakness found,
-evidence, recovered secret) as readable text.
+**Tier 4 — Coppersmith small-root attacks:** experimental LLL-based attacks using `fpylll`:
 
-**Not yet implemented (Tier 4, stretch):** LLL-based Coppersmith small-root
-attacks (stereotyped messages, partial-p, short-pad), via `fpylll`.
+- **Known-prefix message recovery** (`coppersmith_stereotyped`): attempts to recover a message when its prefix is known and its unknown suffix is small.
+- **Partial-factor recovery** (`coppersmith_partial_factor`): attempts to recover an RSA factor when its high bits are known and its unknown low bits are small.
+
+For known-prefix recovery, provide `prefix` as an integer, `unknown_bytes`, and optionally `lattice_m` in the challenge file. For partial-factor recovery, provide `p_high`, `unknown_bits`, and optionally `lattice_m`.
+
+These methods are experimental and depend on accurate hints and bounds. Short-pad recovery is not implemented.
+
+**Engine:** `triage.py` scores every attack, runs the top candidates in ranked order inside a separate, timed worker process, and stops at the first verified success. `report.py` renders the result (weakness found, evidence, recovered secret) as readable text.
 
 ## Run the tests
 
